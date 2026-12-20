@@ -45,10 +45,6 @@ On Windows pass the full quoted path to gitea.exe. Open http://127.0.0.1:3000 im
 
 Sign in using `gt auth login --host http://127.0.0.1:3000` in a private terminal. Choose Forgejo / Gitea in T3 and match the repository and tracker to the local URL. Verify with a disposable issue, branch, PR and review. Disconnect internet and repeat. Stop Gitea and confirm the agent stops without switching hosts. A local Git host does not make cloud model inference local. For GitHub projects explicitly select GitHub and check the target repository.
 
-## Everyday requests
-
-Try “catch up” for a read-only summary, “to issue” to record a decision or “full stop” for a change you review yourself. “Sol loop” asks a second model to review. “Full send” requests a merge only where project rules and review evidence allow it. This toolkit repository always requires the owner's own merge through a PR.
-
 ## Verification boundary
 
 Run `node --test` for synthetic filesystem and Git checks. Agent behavior, host selection and review are instructions executed by the client. Verify them on your own T3 version before trusting a workflow. Treat the installer as a preview release until verified on your platform.
@@ -72,4 +68,4 @@ Ask in your own words and include the phrase for the action you want. A suggesti
 
 For example, “Fix the empty results page. Full stop, sol loop.” asks for a reviewed change and leaves the merge to you. You can name the reviewer and effort. The agent should tell you if it cannot run that combination. For an unhosted project, delivery ends with local work.
 
-These are agent instructions. Keep branch protections in place. When upgrading, use the same preview and apply steps as installation. Keep the entire kit together, including the skills directory. The installer embeds the shared delivery instructions into both delivery skills.
+These are agent instructions. Keep branch protections in place. This toolkit repository always requires the owner's own merge through a PR. When upgrading, use the same preview and apply steps as installation. Keep the entire kit together, including the skills directory. The installer embeds the shared delivery instructions into both delivery skills. Full send carries its own copy of the independent review procedure so a custom sol-loop skill cannot replace those instructions.

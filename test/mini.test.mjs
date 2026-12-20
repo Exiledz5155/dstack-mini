@@ -60,6 +60,15 @@ test('managed install, stale preview, preservation and reversible settings',()=>
   assert.equal(get('.claude/skills/extra/SKILL.md'),'custom')
 })
 
+test('a custom review skill cannot replace the review steps in full send',()=>{
+  const {put,run,preview,get}=fixture()
+  const custom='.claude/skills/sol-loop/SKILL.md'
+  put(custom,'custom workflow')
+  run('apply',preview())
+  assert.equal(get(custom),'custom workflow')
+  assert.ok(get('.claude/skills/full-send/SKILL.md').includes(readFileSync('skills/sol-loop.md','utf8').trim()))
+})
+
 test('partial failure restores earlier writes and preserves competing edits',()=>{
   const {home,path,put,get}=fixture()
   put('edited','owner')
