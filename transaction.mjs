@@ -19,7 +19,9 @@ export function read(path) {
   return fs.readFileSync(path).toString('base64')
 }
 export const encode = text => Buffer.from(text).toString('base64')
-export const decode = data => Buffer.from(data, 'base64').toString()
+// Never rewrite older text files with replacement characters.
+const utf8 = new TextDecoder('utf-8', {fatal:true,ignoreBOM:true})
+export const decode = data => utf8.decode(Buffer.from(data, 'base64'))
 export function change(path, before, after) {
   return {path, before, after, mode:before === null ? 0o600 : fs.statSync(path).mode & 0o777}
 }

@@ -50,6 +50,17 @@ test('managed install, stale preview, preservation and reversible settings',()=>
     assert.ok(installed.includes(delivery))
     assert.equal(installed,get('.claude/'+relative))
   }
+  // A quoted Windows command without the PowerShell call operator exits 1.
+  // Codex reports a failed hook but allows the tool to run. Only exit 2 blocks it.
+  if (process.platform === 'win32') {
+    const hook=JSON.parse(get('.codex/hooks.json')).hooks.PreToolUse[0].hooks[0]
+    const command=(hook.commandWindows ?? hook.command)+'\nexit $LASTEXITCODE'
+    const proc=spawnSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',command],{
+      input:JSON.stringify({tool_name:'Bash',tool_input:{command:'echo credentials.fixture'}})
+    })
+    assert.equal(proc.status,2)
+    assert.match(proc.stderr.toString(),/Keep credentials/)
+  }
   const guide=get('.codex/AGENTS.md')
   put('.codex/AGENTS.md','new owner edits')
   assert.throws(()=>run('rollback',id),/newer edits/)
@@ -85,6 +96,15 @@ test('dirty projects and nonlocal origins are deferred without modifying hooks',
   git('remote','add','origin','https://example.org/example.git')
   const opts=['--agents','none','--backup-confirmed','--project',home]
   assert.equal(preview(...opts,'--host','gitea'),undefined)
+  const local='http://127.0.0.1:3000/test/example.git'
+  git('remote','set-url','--push','origin',local)
+  assert.equal(preview(...opts,'--host','gitea'),undefined)
+  git('remote','set-url','origin',local)
+  const approved=preview(...opts,'--host','gitea')
+  assert.ok(approved)
+  git('remote','set-url','origin',local+'-new')
+  git('remote','set-url','--push','origin',local+'-new')
+  assert.throws(()=>run('apply',approved,...opts,'--host','gitea'),/preview/)
   const output=run('preview',...opts)
   assert.match(output,/Approval token:/)
   if (process.platform === 'win32') {
@@ -98,6 +118,27 @@ test('dirty projects and nonlocal origins are deferred without modifying hooks',
   assert.equal(get('notes'),'unfinished')
   assert.equal(git('config','core.hooksPath').toString().trim(),'custom')
   assert.match(run('preview',...opts),/Deferred/)
+})
+
+test('project migration applies only to the chosen clean checkout and rolls back independently',()=>{
+  const {home,path,run,put,get,preview}=fixture()
+  for (const dir of ['chosen','unfinished','other']) execFileSync('git',['init','-q',path(dir)])
+  put('unfinished/work.txt','in progress')
+  const list=run('discover','--root',home,'--root',path('chosen'))
+  assert.equal(list.match(/^Repository:/gm)?.length,3)
+  const selection=['--project',path('chosen'),'--project',path('unfinished')]
+  assert.throws(()=>preview(...selection),/agents none/)
+  const args=['--agents','none',...selection]
+  assert.equal(preview(...args),undefined)
+  const flags=[...args,'--backup-confirmed']
+  const id=run('apply',preview(...flags),...flags).match(/rollback ([\w-]+)/)[1]
+  assert.match(get('chosen/AGENTS.md'),/Project host = none/)
+  assert.equal(get('chosen/CLAUDE.md'),get('chosen/AGENTS.md'))
+  assert.equal(get('unfinished/work.txt'),'in progress')
+  for (const dir of ['.claude','.codex','unfinished/AGENTS.md','other/AGENTS.md'])
+    assert.equal(existsSync(path(dir)),false)
+  run('rollback',id)
+  assert.equal(existsSync(path('chosen/AGENTS.md')),false)
 })
 
 test('guard distinguishes file targets and commands from prose',()=>{
