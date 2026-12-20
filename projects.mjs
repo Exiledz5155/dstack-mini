@@ -8,7 +8,7 @@ function git(root,...args) {
     {encoding:'utf8',stdio:['ignore','pipe','pipe']}).trimEnd()
 }
 export function inspect(root) {
-  if (realpathSync(git(root,'rev-parse','--show-toplevel')) !== realpathSync(root))
+  if (realpathSync.native(git(root,'rev-parse','--show-toplevel')) !== realpathSync.native(root))
     throw Error('Choose the repository root')
   const trees = git(root,'worktree','list','--porcelain','-z').split('\0')
     .filter(line=>line.startsWith('worktree ')).map(s=>s.slice(9))

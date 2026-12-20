@@ -68,8 +68,14 @@ test('dirty projects and nonlocal origins are deferred without modifying hooks',
   git('remote','add','origin','https://example.org/example.git')
   const opts=['--agents','none','--backup-confirmed','--project',home]
   assert.equal(preview(...opts,'--host','gitea'),undefined)
-  const token=preview(...opts)
-  assert.ok(token)
+  const output=run('preview',...opts)
+  assert.match(output,/Approval token:/)
+  if (process.platform === 'win32') {
+    const alternate = home.replace(/mini-([^\\]+)$/, 'MINI-$1')
+    assert.ok(preview(...opts.slice(0,-1),alternate))
+  }
+  mkdirSync(path('subdir'))
+  assert.equal(preview(...opts.slice(0,-1),path('subdir')),undefined)
   put('notes','unfinished')
   assert.equal(preview(...opts),undefined)
   assert.equal(get('notes'),'unfinished')
