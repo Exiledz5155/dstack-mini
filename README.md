@@ -35,7 +35,7 @@ Repeat the second command replacing `preview` with `apply TOKEN`. Use one host p
 
 ## Local hosting for new projects
 
-Prefer Gitea with SQLite. Install [Gitea](https://docs.gitea.com/installation/install-from-binary/) and [gt 2 or later](https://docs.gitea.com/cli/installation/) on the machine running T3's server. Use the Windows binaries on Windows. For a new, single-user installation, with port 3000 free, run:
+Prefer Gitea with SQLite. Install [Gitea 28 or later](https://docs.gitea.com/installation/install-from-binary/) and [gt 2 or later](https://docs.gitea.com/cli/installation/) on the machine running T3's server. Use the Windows binaries on Windows. For a new, single-user installation, with port 3000 free, run:
 
 ```sh
 node gitea.mjs /absolute/path/to/gitea

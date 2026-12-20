@@ -76,3 +76,20 @@ test('dirty projects and nonlocal origins are deferred without modifying hooks',
   assert.equal(git('config','core.hooksPath').toString().trim(),'custom')
   assert.match(run('preview',...opts),/Deferred/)
 })
+
+test('guard distinguishes file targets and commands from prose',()=>{
+  const cases = [
+    ['Read',{file_path:'C:\\Users\\x\\.env'},2],
+    ['Edit',{file_path:'doc.md',new_string:'// load credentials from vault'},0],
+    ['apply_patch',{input:'*** Update File: doc.md\n+rm -rf x'},0],
+    ['apply_patch',{input:'*** Update File: doc.md\n*** Move to: .env'},2],
+    ['Bash',{command:'git commit -m "docs: explain git push origin main"'},0],
+    ...['git push -f','rm -rf x','gh pr merge 1','Remove-Item -Recurse',
+      'git commit -m "ok" && git push origin main','gt pr merge 1','tea pulls merge 1']
+      .map(command=>['Bash',{command},2])
+  ]
+  for (const [tool_name,tool_input,expected] of cases) {
+    const result=spawnSync(process.execPath,['guard.cjs'],{input:JSON.stringify({tool_name,tool_input})})
+    assert.equal(result.status,expected,JSON.stringify(tool_input))
+  }
+})
