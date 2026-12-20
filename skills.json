@@ -1,12 +1,12 @@
 {
-  "setup-project": ["set up project", "Inventory project roots, worktrees, instructions, hooks, checks and existing remotes. Offer loopback Gitea by default for new projects, GitHub by explicit choice or no remote. Preserve existing hosts. Use the mini installer preview with the selected project. Require a recoverable backup and approval of the preview before applying. Reconcile retained instructions by hand, keeping domain decisions, account restrictions and test commands. Move open work into the selected issue tracker only with approval. Keep historical material until verified. Run existing checks and report gaps."],
-  "to-issue": ["to issue", "Read the existing decision and search the selected tracker for overlap. Verify its host and repository. On unhosted projects draft locally. Otherwise use T3 create_issue or update the owner's existing issue. Include the goal, scope, observable acceptance checks, open decisions and verification. Link the issue and stop before implementation."],
-  "catch-up": ["catch up", "Read only. Compare recent decisions, working tree, current branch and selected tracker. Explain what changed, what is unverified and the next worthwhile action. Do not close, post, rebase or clean up."],
-  "research": ["research", "Identify the decision and constraints. Prefer primary sources and current versions. For a local project use local sources only. Separate observations, assumptions and unresolved questions. Recommend one option, name the deciding tradeoff and link the evidence."],
-  "prototype": ["prototype", "State the interaction or behavior to test. Build an isolated disposable example with invented data. Exercise the happy path, empty and error states, show the result and record what was learned. Keep production files and services untouched."],
-  "polish": ["polish prompt", "Return only a ready-to-send prompt with the objective, constraints, inputs, exclusions and verifiable result. Preserve intent and uncertainty. Do not execute it."],
-  "writing-for-agents": ["writing for agents", "Write concise instructions for the requested task. Lead with when to use them. Name the authority, actions, stop conditions and observable completion check. Keep volatile facts in their source. Test with a matching request and a near miss."],
-  "full-stop": ["full stop", "Work on a separate branch. Inspect existing changes and preserve them. Implement the requested scope, reproduce the problem and verify the result with project checks. Review the diff. On a verified host open a PR through T3 with evidence and limitations, track checks and fix failures. For unhosted work leave a local diff. Report status and remaining decisions. Never merge or enable automatic merge."],
-  "sol-loop": ["sol loop", "Run checks. Request a read-only review from the requested second model through T3 with base, head, scope, proof and exclusions. Confirm actual provider, model and completion from run metadata. If missing or mismatched stop without substitution. Validate findings, fix material bugs, rerun checks and request a fresh review of changes. Stop after three rounds or a repeated unresolved problem. Summarize findings and disposition in the PR description or locally. A model verdict is not host approval and never authorizes merge."],
-  "full-send": ["full send", "Require the owner's direct full send request for this specific change. Follow full-stop through verified PR checks, then sol-loop. Only this workflow can continue past the review handoff. Require matching current head and base, completed independent review, no unresolved findings, passing checks and host approvals. Stop for any missing evidence, protected files, owner-only rule or unavailable host. Otherwise merge the verified head through T3, confirm the result and report it. Never deploy or bypass protections."]
+  "setup-project": "set up project",
+  "to-issue": "to issue",
+  "catch-up": "catch up",
+  "research": "research",
+  "prototype": "prototype",
+  "polish": "polish prompt",
+  "writing-for-agents": "writing for agents",
+  "full-stop": "full stop",
+  "sol-loop": "sol loop",
+  "full-send": "full send"
 }

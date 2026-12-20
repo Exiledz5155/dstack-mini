@@ -1,0 +1,9 @@
+# Set up a project
+
+Start with a read-only inventory. Identify the actual Git root, linked worktrees, active agent profiles, existing instructions, custom hooks, local checks, CI and remote destinations. Do not print remote credentials. Determine whether this is a new project, a migration or an update. Mark unknowns.
+
+1. Explain the choices. Recommend loopback Gitea for a new private project, GitHub by explicit choice, or no remote for local files and Git only. Preserve existing hosting. Changing a remote, creating a repository and publishing are separate decisions.
+2. Locate the trusted kit and follow its README. Preview the selected project without the backup flag first. Show what is managed, preserved, deferred or in conflict. Defer dirty projects including linked checkouts. Keep hooks, untracked files, local commits and memory files intact.
+3. Verify an independent recoverable backup before enabling project edits. Run the final preview with the selected host and confirmed backup. Obtain the owner's approval of the exact plan. Apply with its token and identical flags. On a changed plan preview again. Record the rollback ID locally. Never include backups in Git.
+4. Review retained instructions. Preserve project terminology, constraints, decisions and actual commands. Check for obsolete skill references and conflicting rules. Propose any manual reconciliation separately. Keep old records until their replacements are verified. Move tasks to the selected tracker only with permission.
+5. Run the existing stack's checks. In fresh sessions verify both agents see the intended skills and guard and that Claude auto memory is off. If a client is unavailable, list it as unverified. Report changed files, manual steps, skipped projects, recovery instructions and one useful next phrase.

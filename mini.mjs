@@ -75,9 +75,13 @@ function agents() {
         skipped.add(name.toLowerCase())
       }
     }
-    for (const [name,[phrase,steps]] of Object.entries(skills)) {
+    if (skipped.has('sol-loop')) notes.push(agent + ': full stop with sol loop uses your custom skill. Full send requires its built-in review.')
+    for (const [name,phrase] of Object.entries(skills)) {
       if (skipped.has(name)) continue
       const path = join(root,name,'SKILL.md')
+      const steps = source('skills/'+name+'.md').trim()
+        .replace('<!-- delivery -->', () => source('skills/delivery.md').trim())
+        .replace('<!-- review -->', () => source('skills/sol-loop.md').trim())
       const body = '---\nname: '+name+'\ndescription: '+JSON.stringify('Use when the user requests "' + phrase + '".')+'\n---\n\n'+steps+'\n'
       if (files.has(path)) {
         put(path,body)

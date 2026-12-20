@@ -42,6 +42,14 @@ test('managed install, stale preview, preservation and reversible settings',()=>
   assert.equal(get('.claude/skills/old/custom.md'),'changed')
   assert.equal(existsSync(path('.codex/skills/old/SKILL.md')),false)
   assert.equal(preview(...legacy),undefined)
+  // A missing delivery section leaves the merge decision without its prerequisite checks.
+  const delivery=readFileSync('skills/delivery.md','utf8').trim()
+  for (const skill of ['full-stop','full-send']) {
+    const relative='skills/'+skill+'/SKILL.md'
+    const installed=get('.codex/'+relative)
+    assert.ok(installed.includes(delivery))
+    assert.equal(installed,get('.claude/'+relative))
+  }
   const guide=get('.codex/AGENTS.md')
   put('.codex/AGENTS.md','new owner edits')
   assert.throws(()=>run('rollback',id),/newer edits/)
@@ -50,6 +58,15 @@ test('managed install, stale preview, preservation and reversible settings',()=>
   assert.equal(get(settings),'{"custom":2}')
   assert.equal(get('.codex/skills/old/SKILL.md'),'legacy')
   assert.equal(get('.claude/skills/extra/SKILL.md'),'custom')
+})
+
+test('a custom review skill cannot replace the review steps in full send',()=>{
+  const {put,run,preview,get}=fixture()
+  const custom='.claude/skills/sol-loop/SKILL.md'
+  put(custom,'custom workflow')
+  run('apply',preview())
+  assert.equal(get(custom),'custom workflow')
+  assert.ok(get('.claude/skills/full-send/SKILL.md').includes(readFileSync('skills/sol-loop.md','utf8').trim()))
 })
 
 test('partial failure restores earlier writes and preserves competing edits',()=>{
