@@ -1,29 +1,34 @@
 import * as fs from 'node:fs'
 import { homedir } from 'node:os'
-import { join, resolve, dirname } from 'node:path'
+import { join, resolve, relative, sep, isAbsolute, basename } from 'node:path'
 import { parseArgs } from 'node:util'
 import { apply, restore, change, read, decode, encode, json, hash, check } from './transaction.mjs'
-import { inspect, scaffold } from './projects.mjs'
+import { discover, inspect, scaffold } from './projects.mjs'
 
 const {positionals:[command,token],values:opts} = parseArgs({allowPositionals:true,options:{
-  project:{type:'string',multiple:true}, legacy:{type:'string'}, host:{type:'string'},
+  root:{type:'string',multiple:true}, project:{type:'string',multiple:true}, legacy:{type:'string'}, host:{type:'string'},
   home:{type:'string'}, agents:{type:'string'}, 'backup-confirmed':{type:'boolean'}
 }})
 const home = resolve(opts.home || homedir())
 const state = join(home,'.dstack-mini')
 const src = import.meta.dirname
-const plain = path => decode(read(path))
+const plain = path => decode(read(path),path)
 const source = name => plain(join(src,name))
+// Exact v0.1 guide block, normalized to LF. Keep any surrounding owner text.
+const priorGuide = '4a67ef39b58cae2d5260951c51f525c5f76e90c5339c3f0fffb9aa186fdc619f'
 const files = new Map()
 const notes = []
 function put(path,text) {
   const before = read(path)
   const after = text === null ? null : encode(text)
   if (before !== after) files.set(path,change(path,before,after))
+  else files.delete(path)
 }
 function document(path) {
   const raw = read(path)
-  const obj = raw === null ? {} : JSON.parse(decode(raw).replace(/^\uFEFF/,''))
+  let obj
+  try { obj = raw === null ? {} : JSON.parse(decode(raw,path).replace(/^\uFEFF/,'')) }
+  catch { throw Error('Review invalid JSON: '+path) }
   if (obj === null || Array.isArray(obj) || typeof obj !== 'object') throw Error('Invalid object: '+path)
   return obj
 }
@@ -63,11 +68,20 @@ function agents() {
     const root = join(dir,'skills')
     check(root)
     const legacy = opts.legacy && resolve(opts.legacy)
+    if (legacy) {
+      if (!fs.existsSync(join(legacy,'skills'))) throw Error('Missing legacy skills directory')
+      const from = relative(fs.existsSync(dir) ? fs.realpathSync.native(dir) : dir,fs.realpathSync.native(legacy))
+      if (!isAbsolute(from) && from !== '..' && !from.startsWith('..'+sep))
+        throw Error('Use a separate trusted legacy copy outside the agent profile')
+    }
     const skipped = new Set()
+    console.log(agent+' profile:',dir)
     for (const name of fs.existsSync(root) ? fs.readdirSync(root) : []) {
       const path = join(root,name)
       const skill = join(path,'SKILL.md')
       if (Object.hasOwn(owned,skill) && Object.hasOwn(skills,name)) continue
+      // Rollback leaves empty skill folders. An empty directory owns no skill.
+      if (Object.hasOwn(skills,name) && fs.lstatSync(path).isDirectory() && !fs.readdirSync(path).length) continue
       if (legacy && legacyMatch(path,join(legacy,'skills',name))) {
         for (const file of tree(path)) put(join(path,file),null)
       } else {
@@ -91,13 +105,20 @@ function agents() {
     const filename = claude ? 'CLAUDE.md' : 'AGENTS.md'
     const path = join(dir,filename)
     const original = read(path)
-    let text = original === null ? '' : decode(original)
+    let text = original === null ? '' : decode(original,path)
     if (legacy && fs.existsSync(join(legacy,filename)) && original === read(join(legacy,filename))) text = ''
-    const guide = source('guide.md')
-    if (!text.includes(guide)) {
-      if (text.includes('<!-- dstack-mini -->')) throw Error('Review modified instructions: '+path)
+    const eol = text.includes('\r\n') ? '\r\n' : '\n'
+    const guide = source('guide.md').trim().replace(/\r?\n/g,eol)
+    const blocks = text.match(/<!-- dstack-mini -->[\s\S]*?<!-- \/dstack-mini -->/g) || []
+    if (!text.includes('<!-- dstack-mini -->')) {
       if (text) notes.push('Review retained instructions: '+path)
-      put(path,text+(text ? '\n\n' : '')+guide)
+      put(path,text+(text ? eol+eol : '')+guide+eol)
+    } else {
+      const block = blocks[0]
+      if (blocks.length !== 1 || (block !== guide &&
+        hash(block.replaceAll('\r\n','\n')) !== priorGuide))
+        throw Error('Review modified instructions: '+path)
+      put(path,text.replace(block,()=>guide))
     }
     const settings = join(dir,claude?'settings.json':'hooks.json')
     const config = document(settings)
@@ -105,11 +126,31 @@ function agents() {
     if (claude) config.autoMemoryEnabled = false
     config.hooks ??= {}
     const groups = config.hooks.PreToolUse ??= []
-    const cmd = '"'+process.execPath+'" "'+guard+'"'
-    const group = {matcher:claude?'Bash|Read|Grep|Glob|Edit|Write|NotebookEdit':'Bash|apply_patch',
-      hooks:[{type:'command',command:cmd,timeout:10}]}
-    if (!groups.some(g=>json(g)===json(group))) groups.push(group)
-    if (before !== json(config)) put(settings,json(config))
+    function registration(exe,prior=false) {
+      const cmd = '"'+exe+'" "'+guard+'"'
+      const hook = {type:'command',command:cmd,timeout:10}
+      if (!prior && !claude && process.platform === 'win32') hook.commandWindows = '& '+cmd
+      const match = 'Bash|Read|Grep|Glob|Edit|Write|NotebookEdit'
+      const matcher = claude ? match+(prior ? '' : '|PowerShell') : 'Bash|apply_patch'
+      return {matcher,hooks:[hook]}
+    }
+    // A version manager can move Node. Replace only the kit's exact registration.
+    const old = groups.findIndex(g=>{
+      const exe = g.hooks?.[0]?.command?.match?.(/^"([^"]+)"/)?.[1]
+      return exe && isAbsolute(exe) && /^(node|nodejs)(\.exe)?$/i.test(basename(exe)) &&
+        [false,true].some(prior=>json(g)===json(registration(exe,prior)))
+    })
+    const group = registration(process.execPath)
+    if (old >= 0) groups[old] = group
+    else if (!groups.some(g=>json(g)===json(group))) groups.push(group)
+    if (before !== json(config)) {
+      const raw = read(settings)
+      const text = raw === null ? '' : decode(raw,settings)
+      put(settings,(text.startsWith('\uFEFF') ? '\uFEFF' : '') +
+        json(config).replaceAll('\n',text.includes('\r\n') ? '\r\n' : '\n'))
+    }
+    if (groups.length > 1) notes.push('Review existing PreToolUse hooks: '+settings)
+    if (config.disableAllHooks === true) notes.push('Hooks disabled: '+settings)
   }
   put(manifest,json(owned))
 }
@@ -119,30 +160,55 @@ function run() {
     console.log('Files restored. Review empty folders and restart clients.')
     return
   }
-  if (!['preview','apply'].includes(command)) throw Error('Use preview, apply TOKEN or rollback ID. See README.md.')
-  if (opts.agents !== 'none') agents()
-  const roots = []
-  for (const input of opts.project || []) {
+  if (command === 'discover' && opts.root?.length) return discover(opts.root)
+  if (!['preview','apply'].includes(command) || opts.root)
+    throw Error('Use discover --root PATH, preview, apply TOKEN or rollback ID. See README.md.')
+  const projects = opts.project || []
+  const host = opts.host || 'none'
+  if (projects.length) {
+    if (opts.agents !== 'none' || opts.legacy) throw Error('Migrate separately with --agents none and no --legacy')
+  } else {
+    if (opts.agents === 'none' || opts.host || opts['backup-confirmed']) throw Error('Select a project with --project PATH')
+    agents()
+  }
+  const selected = new Map()
+  for (const input of projects) {
     const root = resolve(input)
     const edits = []
     try {
-      const info = inspect(root)
-      console.log(info)
-      if (info.override) throw Error('Resolve Claude memory override first')
-      if (!opts['backup-confirmed']) throw Error('Verify independent backup before project edits')
-      scaffold(root,opts.host || 'none',(...args)=>edits.push(args))
+      const repo = inspect(root,host)
+      console.log(repo.info)
+      if (selected.has(repo.key)) throw Error('Already selected another checkout of this repository')
+      scaffold(root,host,(...args)=>edits.push(args))
+      if (!edits.length) {
+        notes.push('Already configured: '+root)
+        continue
+      }
+      if (!opts['backup-confirmed']) {
+        for (const [path] of edits) notes.push('Would add project instructions: '+path)
+        throw Error('Verify independent backup before project edits')
+      }
       for (const args of edits) put(...args)
-      roots.push(root)
-    } catch(err) { notes.push('Deferred '+root+' — '+err.message) }
+      selected.set(repo.key,repo)
+    } catch(err) { notes.push('Deferred '+root+' — '+(err instanceof SyntaxError ? 'Review project settings JSON' : err.message)) }
   }
   for (const note of notes) console.log(note)
   const rows = [...files.values()]
   for (const row of rows) console.log(row.after===null?'Retire':row.before===null?'Create':'Update',row.path)
-  if (!rows.length) return console.log('No changes')
-  const digest = hash(json(rows))
+  if (!rows.length && command === 'preview')
+    return console.log(notes.some(n=>n.startsWith('Deferred ')) ? 'No project edits ready. Review deferrals above.' : 'No changes')
+  const repos = [...selected.values()]
+  const digest = hash(json({rows,repos}))
   if (command === 'preview') return console.log('Approval token: '+digest)
-  if (token !== digest) throw Error('Run preview again and approve the exact changes')
-  apply(rows,state,()=>roots.forEach(inspect))
-  console.log('Restart clients, approve the Codex hook in T3 and verify both agents before use.')
+  if (!rows.length || token !== digest) throw Error('Run preview again and approve the exact changes')
+  apply(rows,state,()=>{
+    for (const repo of repos)
+      if (json(inspect(repo.info.root,host)) !== json(repo)) throw Error('Project changed. Preview again.')
+  })
+  if (projects.length) {
+    for (const repo of repos) console.log('Applied project instructions:',repo.info.root)
+    return
+  }
+  console.log('Restart clients, review hook trust and verify the selected agents. See SETUP.md.')
 }
 try { run() } catch(err) { console.error(err.message); process.exitCode=1 }

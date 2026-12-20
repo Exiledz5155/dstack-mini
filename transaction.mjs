@@ -19,7 +19,12 @@ export function read(path) {
   return fs.readFileSync(path).toString('base64')
 }
 export const encode = text => Buffer.from(text).toString('base64')
-export const decode = data => Buffer.from(data, 'base64').toString()
+// Never rewrite older text files with replacement characters.
+const utf8 = new TextDecoder('utf-8', {fatal:true,ignoreBOM:true})
+export function decode(data,path) {
+  try { return utf8.decode(Buffer.from(data, 'base64')) }
+  catch { throw Error('Review non-UTF-8 file: '+path) }
+}
 export function change(path, before, after) {
   return {path, before, after, mode:before === null ? 0o600 : fs.statSync(path).mode & 0o777}
 }
@@ -50,7 +55,7 @@ export function apply(rows, state, validate) {
   fs.mkdirSync(dirname(path),{recursive:true,mode:0o700})
   const contents = json(rows)
   fs.writeFileSync(path,contents,{mode:0o600,flag:'wx',flush:true})
-  if (decode(read(path)) !== contents) throw Error('Backup verification failed')
+  if (decode(read(path),path) !== contents) throw Error('Backup verification failed')
   console.log('Rollback: node mini.mjs rollback ' + id)
   validate()
   const done = []

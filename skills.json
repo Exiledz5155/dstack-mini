@@ -1,5 +1,6 @@
 {
   "setup-project": "set up project",
+  "migrate-project": "migrate project",
   "to-issue": "to issue",
   "catch-up": "catch up",
   "research": "research",
