@@ -81,8 +81,8 @@ test('guard distinguishes file targets and commands from prose',()=>{
   const cases = [
     ['Read',{file_path:'C:\\Users\\x\\.env'},2],
     ['Edit',{file_path:'doc.md',new_string:'// load credentials from vault'},0],
-    ['apply_patch',{input:'*** Update File: doc.md\n+rm -rf x'},0],
-    ['apply_patch',{input:'*** Update File: doc.md\n*** Move to: .env'},2],
+    ['apply_patch',{command:'*** Begin Patch\n*** Add File: doc.md\n+rm -rf x\n+credentials\n*** End Patch'},0],
+    ['apply_patch',{command:'*** Begin Patch\n*** Update File: doc.md\n*** Move to: .env\n@@\n-old\n+new\n*** End Patch'},2],
     ['Bash',{command:'git commit -m "docs: explain git push origin main"'},0],
     ...['git push -f','rm -rf x','gh pr merge 1','Remove-Item -Recurse',
       'git commit -m "ok" && git push origin main','gt pr merge 1','tea pulls merge 1']
