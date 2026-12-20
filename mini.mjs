@@ -1,6 +1,6 @@
 import * as fs from 'node:fs'
 import { homedir } from 'node:os'
-import { join, resolve, relative, sep, isAbsolute } from 'node:path'
+import { join, resolve, relative, sep, isAbsolute, basename } from 'node:path'
 import { parseArgs } from 'node:util'
 import { apply, restore, change, read, decode, encode, json, hash, check } from './transaction.mjs'
 import { discover, inspect, scaffold } from './projects.mjs'
@@ -12,7 +12,7 @@ const {positionals:[command,token],values:opts} = parseArgs({allowPositionals:tr
 const home = resolve(opts.home || homedir())
 const state = join(home,'.dstack-mini')
 const src = import.meta.dirname
-const plain = path => decode(read(path))
+const plain = path => decode(read(path),path)
 const source = name => plain(join(src,name))
 // Exact v0.1 guide block, normalized to LF. Keep any surrounding owner text.
 const priorGuide = '4a67ef39b58cae2d5260951c51f525c5f76e90c5339c3f0fffb9aa186fdc619f'
@@ -27,7 +27,7 @@ function put(path,text) {
 function document(path) {
   const raw = read(path)
   let obj
-  try { obj = raw === null ? {} : JSON.parse(decode(raw).replace(/^\uFEFF/,'')) }
+  try { obj = raw === null ? {} : JSON.parse(decode(raw,path).replace(/^\uFEFF/,'')) }
   catch { throw Error('Review invalid JSON: '+path) }
   if (obj === null || Array.isArray(obj) || typeof obj !== 'object') throw Error('Invalid object: '+path)
   return obj
@@ -80,6 +80,8 @@ function agents() {
       const path = join(root,name)
       const skill = join(path,'SKILL.md')
       if (Object.hasOwn(owned,skill) && Object.hasOwn(skills,name)) continue
+      // Rollback leaves empty skill folders. An empty directory owns no skill.
+      if (Object.hasOwn(skills,name) && fs.lstatSync(path).isDirectory() && !fs.readdirSync(path).length) continue
       if (legacy && legacyMatch(path,join(legacy,'skills',name))) {
         for (const file of tree(path)) put(join(path,file),null)
       } else {
@@ -103,7 +105,7 @@ function agents() {
     const filename = claude ? 'CLAUDE.md' : 'AGENTS.md'
     const path = join(dir,filename)
     const original = read(path)
-    let text = original === null ? '' : decode(original)
+    let text = original === null ? '' : decode(original,path)
     if (legacy && fs.existsSync(join(legacy,filename)) && original === read(join(legacy,filename))) text = ''
     const eol = text.includes('\r\n') ? '\r\n' : '\n'
     const guide = source('guide.md').trim().replace(/\r?\n/g,eol)
@@ -124,18 +126,26 @@ function agents() {
     if (claude) config.autoMemoryEnabled = false
     config.hooks ??= {}
     const groups = config.hooks.PreToolUse ??= []
-    const cmd = '"'+process.execPath+'" "'+guard+'"'
-    const match = claude ? 'Bash|Read|Grep|Glob|Edit|Write|NotebookEdit' : 'Bash|apply_patch'
-    const hook = {type:'command',command:cmd,timeout:10}
-    // Replace only an exact previous registration. Codex on Windows uses PowerShell.
-    const old = groups.findIndex(g=>json(g)===json({matcher:match,hooks:[hook]}))
-    if (!claude && process.platform === 'win32') hook.commandWindows = '& '+cmd
-    const group = {matcher:claude ? match+'|PowerShell' : match,hooks:[hook]}
+    function registration(exe,prior=false) {
+      const cmd = '"'+exe+'" "'+guard+'"'
+      const hook = {type:'command',command:cmd,timeout:10}
+      if (!prior && !claude && process.platform === 'win32') hook.commandWindows = '& '+cmd
+      const match = 'Bash|Read|Grep|Glob|Edit|Write|NotebookEdit'
+      const matcher = claude ? match+(prior ? '' : '|PowerShell') : 'Bash|apply_patch'
+      return {matcher,hooks:[hook]}
+    }
+    // A version manager can move Node. Replace only the kit's exact registration.
+    const old = groups.findIndex(g=>{
+      const exe = g.hooks?.[0]?.command?.match?.(/^"([^"]+)"/)?.[1]
+      return exe && isAbsolute(exe) && /^(node|nodejs)(\.exe)?$/i.test(basename(exe)) &&
+        [false,true].some(prior=>json(g)===json(registration(exe,prior)))
+    })
+    const group = registration(process.execPath)
     if (old >= 0) groups[old] = group
     else if (!groups.some(g=>json(g)===json(group))) groups.push(group)
     if (before !== json(config)) {
       const raw = read(settings)
-      const text = raw === null ? '' : decode(raw)
+      const text = raw === null ? '' : decode(raw,settings)
       put(settings,(text.startsWith('\uFEFF') ? '\uFEFF' : '') +
         json(config).replaceAll('\n',text.includes('\r\n') ? '\r\n' : '\n'))
     }
@@ -185,7 +195,8 @@ function run() {
   for (const note of notes) console.log(note)
   const rows = [...files.values()]
   for (const row of rows) console.log(row.after===null?'Retire':row.before===null?'Create':'Update',row.path)
-  if (!rows.length && command === 'preview') return console.log('No changes')
+  if (!rows.length && command === 'preview')
+    return console.log(notes.some(n=>n.startsWith('Deferred ')) ? 'No project edits ready. Review deferrals above.' : 'No changes')
   const repos = [...selected.values()]
   const digest = hash(json({rows,repos}))
   if (command === 'preview') return console.log('Approval token: '+digest)

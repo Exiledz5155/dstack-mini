@@ -36,7 +36,8 @@ test('managed install, stale preview, preservation and reversible settings',()=>
   assert.deepEqual(readdirSync(home).sort(),['.claude','.codex','old'])
   put(settings,'{"custom":2}')
   assert.throws(()=>run('apply',first,...legacy),/preview/)
-  const id=run('apply',preview(...legacy),...legacy).match(/rollback ([\w-]+)/)[1]
+  const approved=preview(...legacy)
+  const id=run('apply',approved,...legacy).match(/rollback ([\w-]+)/)[1]
   assert.equal(JSON.parse(get(settings)).autoMemoryEnabled,false)
   assert.equal(JSON.parse(get(settings)).custom,2)
   assert.equal(get('.claude/skills/old/custom.md'),'changed')
@@ -66,6 +67,7 @@ test('managed install, stale preview, preservation and reversible settings',()=>
   assert.throws(()=>run('rollback',id),/newer edits/)
   put('.codex/AGENTS.md',guide)
   run('rollback',id)
+  assert.equal(preview(...legacy),approved) // Empty folders after undo must not hide skills on retry.
   assert.equal(get(settings),'{"custom":2}')
   assert.equal(get('.codex/skills/old/SKILL.md'),'legacy')
   assert.equal(get('.claude/skills/extra/SKILL.md'),'custom')

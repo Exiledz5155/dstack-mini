@@ -62,8 +62,9 @@ export function inspect(root,host) {
     throw Error('Uncommitted work in this repository or a linked checkout')
   for (const tree of trees) {
     for (const file of ['settings.json','settings.local.json']) {
-      const data = read(join(tree,'.claude',file))
-      if (data && JSON.parse(decode(data).replace(/^\uFEFF/,'')).autoMemoryEnabled === true)
+      const settings = join(tree,'.claude',file)
+      const data = read(settings)
+      if (data && JSON.parse(decode(data,settings).replace(/^\uFEFF/,'')).autoMemoryEnabled === true)
         throw Error('Resolve Claude memory override first')
     }
   }
@@ -83,7 +84,7 @@ export function scaffold(root,host,put) {
     })[host] + '\nPreserve project rules, existing hooks and check commands. Run relevant lint, build and tests. Report skipped checks.\n<!-- /dstack-mini -->'
   for (const file of [path,join(root,'CLAUDE.md')]) {
     const data = read(file)
-    const text = data === null ? '' : decode(data)
+    const text = data === null ? '' : decode(data,file)
     if (text.includes('<!-- dstack-mini -->') && !text.replaceAll('\r\n','\n').includes(block))
       throw Error('Review existing host rules before changing ' + file)
     if (file !== path && /^\s*@(?:\.\/)?AGENTS\.md\s*$/m.test(text)) continue
