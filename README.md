@@ -52,3 +52,24 @@ Try “catch up” for a read-only summary, “to issue” to record a decision 
 ## Verification boundary
 
 Run `node --test` for synthetic filesystem and Git checks. Agent behavior, host selection and review are instructions executed by the client. Verify them on your own T3 version before trusting a workflow. Treat the installer as a preview release until verified on your platform.
+
+## Choosing a workflow
+
+Ask in your own words and include the phrase for the action you want. A suggestion from an agent grants no permission.
+
+| Say | What you get |
+| --- | --- |
+| set up project | Inventory, preview and approved setup with a recovery path |
+| catch up | Read-only status and a recommended next step |
+| research | A recommendation with sources, measurements and uncertainty |
+| prototype | An isolated interaction or state experiment |
+| polish prompt | A rewritten request you can send yourself |
+| writing for agents | Instructions with a clear trigger and completion check |
+| to issue | One issue on the verified tracker or a local draft |
+| full stop | A change prepared for owner review, never a merge |
+| sol loop | Up to three independent review rounds with findings and dispositions |
+| full send | An eligible merge only after independent review, verification and host permissions |
+
+For example, “Fix the empty results page. Full stop, sol loop.” asks for a reviewed change and leaves the merge to you. You can name the reviewer and effort. The agent should tell you if it cannot run that combination. For an unhosted project, delivery ends with local work.
+
+These are agent instructions. Keep branch protections in place. When upgrading, use the same preview and apply steps as installation. Keep the entire kit together, including the skills directory. The installer embeds the shared delivery instructions into both delivery skills.

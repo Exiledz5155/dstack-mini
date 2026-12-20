@@ -42,6 +42,14 @@ test('managed install, stale preview, preservation and reversible settings',()=>
   assert.equal(get('.claude/skills/old/custom.md'),'changed')
   assert.equal(existsSync(path('.codex/skills/old/SKILL.md')),false)
   assert.equal(preview(...legacy),undefined)
+  // A missing delivery section leaves the merge decision without its prerequisite checks.
+  const delivery=readFileSync('skills/delivery.md','utf8').trim()
+  for (const skill of ['full-stop','full-send']) {
+    const relative='skills/'+skill+'/SKILL.md'
+    const installed=get('.codex/'+relative)
+    assert.ok(installed.includes(delivery))
+    assert.equal(installed,get('.claude/'+relative))
+  }
   const guide=get('.codex/AGENTS.md')
   put('.codex/AGENTS.md','new owner edits')
   assert.throws(()=>run('rollback',id),/newer edits/)
